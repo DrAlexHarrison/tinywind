@@ -7,3 +7,21 @@ A Qwen4 35B patch removed a second percentage conversion from HSL parsing. The e
 For URL review, Qwen4 35B with thinking disabled proposed six inputs. Tinywind disagreed with Node's URL implementation on five. All five involved percent decoding. With thinking enabled, Qwen wrote a fix that also rejected lone percent signs and incomplete escapes. The lead removed that extra validation after eight previously passing tests failed. The corrected patch raised the URL score from 299 to 317 of 987.
 
 Run `python3 test_regressions.py` with Docker running to check these cases. The benchmark procedure is in README.md.
+
+## Comparing test generation with code review
+
+The Chrome comparison starts from fc119d7. In a small trial, a fixed set of six HTML strings and six colors found four exact-output differences. Qwen4 35B with thinking off supplied six inputs per component and found three differences. The model found a crash involving a stray end tag inside a paragraph. Two other model settings did not return usable cases within the request limits.
+
+The expanded generator combined ordinary tags, delimiters, whitespace, color units and opacity values. Chrome and the starting code disagreed on 87 of 200 HTML inputs and 63 of 162 colors. Many of these failures shared a cause. Fixed cases are included in the expanded set. The model cases can overlap with it.
+
+The lead wrote the HTML repairs and corrected the worker's hue helper, RGB rounding and alpha serialization. The proposed whole-component edits did not pass review. The first repairs matched Chrome on 22 of 24 additional examples, up from 3. A later repair handled the final two. All of these inputs are regression cases now. General HTML parsing, including tables and complex nesting, remains incomplete.
+
+### Reproduce locally
+
+Use Docker, a local Google Chrome installation and Python 3.11 or newer. Install the optional Python dependency with `python3 -m pip install playwright`. Chrome runs headless with an offline browser context. No model key or external test service is required.
+
+- `python3 compare_chrome.py --baseline` reads the original four modules from Git history. Use a checkout containing fc119d7.
+- `python3 compare_chrome.py` reads the current files. Add `--json` for each differing input, Chrome output and engine output.
+- `python3 bench.py` measures the separate pinned WPT subset. On this branch it was 4,901 of 6,693, up from 3,740. HTML passed 283 of 1,206, CSS color 4,301 of 4,500 and URLs 317 of 987. All 36 separate rectangle checks passed. These are experimental branch results, excluded from the main run.
+
+Chrome 159.0.8154.58 supplied the reference results. Exact CSS serialization can change across browsers and versions. The alpha conversion follows [CSS Color 4 section 16.1.1](https://drafts.csswg.org/css-color-4/#serializing-alpha-values).

@@ -1,0 +1,30 @@
+{
+  "tree": [
+    "<ol><li>first<li>second<ul><li>note</ul><li>last",
+    "<h2>One<h1>Two</h1>Done",
+    " \n<p>Hi <em>there</p>again</em>",
+    "<span>salt &amp; pepper</span><br>after",
+    "<div><p>A</p> <p>B</p></div>",
+    "<pre>\n\nx &lt; y</pre>",
+    "<a>one<b>bold<a>two</a>three",
+    "<p>paragraph</p></p>text",
+    "<em>first<strong>next</em>last</strong>",
+    "<p>red <b>blue<div>block</div>more</b>",
+    "<ul><li>one<ol><li>inner</ol><li>two</ul>",
+    "<div>before</br>after</div>"
+  ],
+  "color": [
+    "hSl(1.25TURN 75% 30%)",
+    "hsl(-.125turn 70% 40% / 15%)",
+    "hwb(50grad 15% 35%)",
+    "hsl(0.785398rad, 100%, 50%)",
+    "rgb(25.5 51 76.5 / 0.01)",
+    "rgb(10% 30% 60% / 12%)",
+    "#f05027a9",
+    "rgba(120, 60, 0, .333)",
+    "rgb(100% 60% 0% / 99.9%)",
+    "hsl(360deg 100% 50% / 0.4)",
+    "hwb(-60deg 10% 15%)",
+    "rebeccapurple"
+  ]
+}

@@ -74,33 +74,28 @@ def parse_alpha(s):
         return clamp1(float(s[:-1]) / 100.0)
     return clamp1(float(s))
 
-def hsl_channels(h, s, l):
-    h = h / 360.0
-    def hue_to_rgb(p, q, t):
-        if t < 0: t += 1
-        if t > 1: t -= 1
-        if t < 1/6: return p + (q - p) * 6 * t
-        if t < 1/2: return q
-        if t < 2/3: return p + (q - p) * (2/3 - t) * 6
-        return p
-    if s == 0:
-        r = g = b = l
-    else:
-        q = l * (1 + s) if l < 0.5 else l + s - l * s
-        p = 2 * l - q
-        r = hue_to_rgb(p, q, h + 1/3)
-        g = hue_to_rgb(p, q, h)
-        b = hue_to_rgb(p, q, h - 1/3)
-    return r, g, b
+def hue_channels(h):
+    # Each channel traces a trapezoid over six 60-degree sectors.
+    return tuple(clamp1(abs((h / 60 + offset) % 6 - 3) - 1) for offset in (0, 4, 2))
 
-def hsl_to_rgb(h, s, l):
-    return tuple(clamp(round(c * 255)) for c in hsl_channels(h, s, l))
+
+def hsl_to_rgb(h, saturation, lightness):
+    amplitude = saturation * min(lightness, 1 - lightness)
+    return tuple(
+        int(255 * (lightness + amplitude * (2 * channel - 1)) + 0.5)
+        for channel in hue_channels(h)
+    )
+
 
 def hwb_to_rgb(h, w, b):
     w, b = clamp1(w), clamp1(b)
     if w + b >= 1:
         return (int(255 * w / (w + b) + 0.5),) * 3
-    return tuple(int(255 * (c * (1 - b) + (1 - c) * w) + 0.5) for c in hsl_channels(h, 1, 0.5))
+    return tuple(
+        int(255 * (c * (1 - b) + (1 - c) * w) + 0.5)
+        for c in hue_channels(h)
+    )
+
 
 def lab_to_rgb(L, a, b_):
     fy = (L + 16) / 116
@@ -118,6 +113,26 @@ def lab_to_rgb(L, a, b_):
         return 12.92 * c if c <= 0.0031308 else 1.055 * c**(1/2.4) - 0.055
     return tuple(clamp(round(srgb(c) * 255)) for c in (r, g, b))
 
+HUE = re.compile(
+    r'^\s*(?:hsla?|hwb)\(\s*'
+    r'(?P<angle>(?P<num>[+-]?(?:[0-9]*\.)?[0-9]+(?:e[+-]?[0-9]+)?)'
+    r'(?P<unit>deg|grad|turn|rad))(?=[,\s)])',
+    re.IGNORECASE,
+)
+DEGREES = {"deg": 1, "grad": 0.9, "turn": 360, "rad": 180 / math.pi}
+
+
+def normalize_hue(s):
+    match = HUE.match(s)
+    if not match:
+        return s
+    degrees = float(match["num"]) * DEGREES[match["unit"].lower()]
+    if not math.isfinite(degrees):
+        return s
+    start, end = match.span("angle")
+    return s[:start] + str(degrees % 360) + s[end:]
+
+
 def tokenize(s):
     tokens = []
     i = 0
@@ -128,7 +143,7 @@ def tokenize(s):
         elif c in '(),/':
             tokens.append(c)
             i += 1
-        elif c.isalpha() or c == '-':
+        elif c.isalpha() or (c == '-' and not s[i+1:i+2].isdigit() and s[i+1:i+2] != '.'):
             j = i
             while j < len(s) and (s[j].isalnum() or s[j] in '-_'):
                 j += 1
@@ -185,7 +200,7 @@ def parse_rgb(tokens):
         vals.append((v, is_pct))
     if tokens and tokens[0] == ')':
         tokens.pop(0)
-    r, g, b = [clamp(round(v * 255 if p else v)) for v, p in vals[:3]]
+    r, g, b = [clamp(math.floor((v * 255 if p else v) + 0.5)) for v, p in vals[:3]]
     a = 1.0
     if tokens and tokens[0] == '/':
         tokens.pop(0)
@@ -296,16 +311,20 @@ def parse_hex(tokens):
     return (r, g, b, a)
 
 def serialize(r, g, b, a):
-    if a >= 1.0 - 1e-10:
+    # CSS Color 4 section 16.1.1 for 8-bit alpha. Prefer hundredths if they round-trip.
+    byte = int(clamp1(a) * 255 + 0.5)
+    if a >= 1:
         return f"rgb({r}, {g}, {b})"
+    percent = (byte * 100 + 127) // 255
+    if (percent * 255 + 50) // 100 == byte:
+        alpha = percent / 100
     else:
-        a_str = f"{a:.10f}".rstrip('0').rstrip('.')
-        if '.' not in a_str:
-            a_str += '.0'
-        return f"rgba({r}, {g}, {b}, {a_str})"
+        alpha = ((byte * 1000 + 127) // 255) / 1000
+    return f"rgba({r}, {g}, {b}, {alpha:g})"
+
 
 def solve(value):
-    tokens = tokenize(value)
+    tokens = tokenize(normalize_hue(value))
     result = parse_color(tokens)
     if result:
         return serialize(*result)

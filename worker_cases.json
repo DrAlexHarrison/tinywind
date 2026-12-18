@@ -1,0 +1,18 @@
+{
+  "tree": [
+    "<p>text<br>more",
+    "<ul><li>one<li>two",
+    "<div><p>hello</span>world</div>",
+    "<b><i>bold</i></b>normal",
+    "<pre>  spaced  </pre>after",
+    "<h1><em>title</em></h1><p>body"
+  ],
+  "color": [
+    "rgb(100%, 50%, 0%)",
+    "#1682",
+    "rgba(255,0,0,0.5)",
+    "hsl(120 100% 50%)",
+    "hwb(120 10% 20%)",
+    "rgb(0 0 0 / 30%)"
+  ]
+}
