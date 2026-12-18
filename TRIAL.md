@@ -33,3 +33,13 @@ The first comparison started at bfdd1b3. Three independent workers repaired the 
 On this task, an earlier client limit of 6,200 output tokens had stopped both DeepSeek and GLM before they returned code. I repeated the original prompt without a client output limit or a short reply timeout. Times to the three passing replies, including local checks before sending, were about 49 seconds, 196 seconds and 265 seconds respectively. A follow-up with GLM 5.3 Flash through a second provider also passed, in 84 seconds. Two other candidates, Gemma 4 31B and Nemotron 3 Ultra, each passed 20 of 23 focused tests. Both added WPT passes but mishandled empty segments. These are individual observations. The free services can vary in speed and availability.
 
 URL checks rose from 317 to 329. The other components are unchanged, bringing the total to 4,913 of 6,693. Run `python3 test_regressions.py` for examples. The scores in scores.csv continue to describe the separate unattended run.
+
+## Can a free reviewer catch a mistake in a free patch?
+
+DeepSeek V4.1 Flash 1214 rewrote the renderer for empty blocks with inline CSS. It passed all 36 existing checks and 44 new checks. I spotted missing border handling while reading the patch. Eight additional cases exposed three lost matches with Chrome.
+
+I then gave the original and revised files to a fresh DeepSeek request without mentioning the suspected failures. I asked for inline styles where the original matched Chrome and the revision differed. Offline Chrome supplied the reference pixels. Two of the three returned styles confirmed regressions, one for box sizing and one for borders. The original failed on the third, so I excluded it from the repair request.
+
+A third request included the revised source and both confirmed inputs. I compared all three versions on 102 examples, including 36 original checks and 66 distinct styles rendered in a 4 by 3 viewport. The original passed 61, the first patch 93 and the repair 100. The repair kept every original pass. In a separate set of 24 combinations of box sizing, padding, dimensions, margin and solid borders that the worker never saw, those scores were 5, 6 and 24. This measures a narrow slice of CSS. It does not measure reviewer accuracy on other changes.
+
+I corrected the remaining two failures in the 102 cases. Both predated the experiment. An invalid later background color could replace a valid one, and declaration priority was ignored. With those changes the published code passed 102 of 102 and 24 of 24. These are local pixel checks, separate from the WPT count. Run `python3 test_paint.py` for selected regression examples and a link check. More complex layout, opacity, the full cascade and non-solid border patterns remain outside this trial.
