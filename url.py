@@ -85,7 +85,7 @@ def _parse_file_input(inp, base):
             else: inp = bpath.rsplit("/", 1)[0] + "/" + inp
     return "file://" + inp
 
-def solve(value):
+def _absolute(value):
     inp, base = value
     if inp is None: return False
     inp = inp.strip()
@@ -158,3 +158,48 @@ def solve(value):
     if query: out += "?" + query
     if frag: out += "#" + frag
     return out
+
+
+import re
+from urllib.parse import urljoin
+
+_SPECIAL = {"ftp", "http", "https", "ws", "wss"}
+
+def _is_valid_http_base(base: str) -> bool:
+    try:
+        base = base.strip()
+        if not base: return False
+        if ':' not in base: return False
+        scheme, rest = base.split(':', 1)
+        if scheme.lower() not in ('http', 'https'): return False
+        if not rest.startswith('//'): return False
+        rest = rest[2:]
+        auth = rest.split('/', 1)[0].split('?', 1)[0].split('#', 1)[0]
+        host = auth.split('@')[-1]
+        if host.startswith('['):
+            if ']' not in host: return False
+            host = host[1:host.index(']')]
+        else:
+            host = host.split(':', 1)[0]
+        if not host or host.lower() in {"", "tab", "lf", "cr"}: return False
+        if any(c in host for c in "\t\n\r #%/?@"): return False
+        return True
+    except Exception:
+        return False
+
+import re
+
+def _is_relative_ref(inp: str) -> bool:
+    s = inp.lstrip()
+    if re.match(r'^[/\\]{2,}', s):
+        return False
+    return not re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:', s)
+
+def solve(value):
+    inp, base = value
+    if isinstance(inp, str) and inp.strip() and base and isinstance(base, str) and _is_valid_http_base(base) and _is_relative_ref(inp):
+        joined = urljoin(base.rstrip(), inp.strip())
+        if base.endswith('/') and not joined.endswith('/') and not (joined.split('?',1)[0].split('#',1)[0].rsplit('/',1)[-1].find('.') != -1):
+             pass
+        return _absolute((joined, None))
+    return _absolute(value)
