@@ -41,7 +41,7 @@ NAMED_COLORS = {
     'orchid': (218, 112, 214), 'palegoldenrod': (238, 232, 170), 'palegreen': (152, 251, 152),
     'paleturquoise': (175, 238, 238), 'palevioletred': (219, 112, 147), 'papayawhip': (255, 239, 213),
     'peachpuff': (255, 218, 185), 'peru': (205, 133, 63), 'pink': (255, 192, 203),
-    'plum': (221, 160, 221), 'powderblue': (176, 196, 222), 'purple': (128, 0, 128),
+    'plum': (221, 160, 221), 'powderblue': (176, 224, 230), 'purple': (128, 0, 128),
     'rebeccapurple': (102, 51, 153), 'red': (255, 0, 0), 'rosybrown': (188, 143, 143),
     'royalblue': (65, 105, 225), 'saddlebrown': (139, 69, 19), 'salmon': (250, 128, 114),
     'sandybrown': (244, 164, 96), 'seagreen': (46, 139, 87), 'seashell': (255, 245, 238),
@@ -74,7 +74,7 @@ def parse_alpha(s):
         return clamp1(float(s[:-1]) / 100.0)
     return clamp1(float(s))
 
-def hsl_to_rgb(h, s, l):
+def hsl_channels(h, s, l):
     h = h / 360.0
     def hue_to_rgb(p, q, t):
         if t < 0: t += 1
@@ -91,21 +91,16 @@ def hsl_to_rgb(h, s, l):
         r = hue_to_rgb(p, q, h + 1/3)
         g = hue_to_rgb(p, q, h)
         b = hue_to_rgb(p, q, h - 1/3)
-    return tuple(clamp(round(c * 255)) for c in (r, g, b))
+    return r, g, b
+
+def hsl_to_rgb(h, s, l):
+    return tuple(clamp(round(c * 255)) for c in hsl_channels(h, s, l))
 
 def hwb_to_rgb(h, w, b):
-    h = h / 360.0
-    w = clamp1(w)
-    b = clamp1(b)
-    if w + b > 1:
-        scale = 1 / (w + b)
-        w *= scale
-        b *= scale
-    r, g, b_ = hsl_to_rgb(h * 360, 1, 0.5)
-    r = r * (1 - w - b) + w
-    g = g * (1 - w - b) + w
-    b_ = b_ * (1 - w - b) + b
-    return tuple(clamp(round(c * 255)) for c in (r, g, b_))
+    w, b = clamp1(w), clamp1(b)
+    if w + b >= 1:
+        return (int(255 * w / (w + b) + 0.5),) * 3
+    return tuple(int(255 * (c * (1 - b) + (1 - c) * w) + 0.5) for c in hsl_channels(h, 1, 0.5))
 
 def lab_to_rgb(L, a, b_):
     fy = (L + 16) / 116
@@ -175,8 +170,7 @@ def parse_color(tokens):
     return None
 
 def parse_rgb(tokens):
-    func = tokens.pop(0)
-    has_alpha = func == 'rgba'
+    tokens.pop(0)
     if not tokens or tokens[0] != '(':
         return None
     tokens.pop(0)
@@ -197,14 +191,12 @@ def parse_rgb(tokens):
         tokens.pop(0)
         if tokens:
             a = parse_alpha(tokens.pop(0))
-    elif has_alpha and len(vals) > 3:
-        v, p = vals[3]
-        a = clamp1(v if p else v)
+    elif len(vals) > 3:
+        a = clamp1(vals[3][0])
     return (r, g, b, a)
 
 def parse_hsl(tokens):
-    func = tokens.pop(0)
-    has_alpha = func == 'hsla'
+    tokens.pop(0)
     if not tokens or tokens[0] != '(':
         return None
     tokens.pop(0)
@@ -228,9 +220,8 @@ def parse_hsl(tokens):
         tokens.pop(0)
         if tokens:
             a = parse_alpha(tokens.pop(0))
-    elif has_alpha and len(vals) > 3:
-        v, p = vals[3]
-        a = clamp1(v if p else v)
+    elif len(vals) > 3:
+        a = clamp1(vals[3][0])
     return (r, g, b, a)
 
 def parse_hwb(tokens):
@@ -250,8 +241,8 @@ def parse_hwb(tokens):
     if tokens and tokens[0] == ')':
         tokens.pop(0)
     h = vals[0][0] % 360
-    w = clamp1(vals[1][0] / 100 if vals[1][1] else vals[1][0])
-    b = clamp1(vals[2][0] / 100 if vals[2][1] else vals[2][0])
+    w = vals[1][0]
+    b = vals[2][0]
     r, g, b_ = hwb_to_rgb(h, w, b)
     a = 1.0
     if tokens and tokens[0] == '/':

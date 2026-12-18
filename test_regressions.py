@@ -25,6 +25,15 @@ class ParserChecks(unittest.TestCase):
             ([base + 'foo%2z', None], base + 'foo%2z'),
         ])
 
+    def test_color_aliases_and_whiteness(self):
+        self.check_cases('color', [
+            ('powderblue', 'rgb(176, 224, 230)'),
+            ('rgb(255,0,0,0.5)', 'rgba(255, 0, 0, 0.5)'),
+            ('hsl(120,100%,50%,0.5)', 'rgba(0, 255, 0, 0.5)'),
+            ('hwb(120 30% 50%)', 'rgb(77, 128, 77)'),
+            ('hwb(120 60% 60%)', 'rgb(128, 128, 128)'),
+        ])
+
     def test_hsl_percentages(self):
         self.check_cases('color', [
             ('hsl(120 100% 50%)', 'rgb(0, 255, 0)'),
