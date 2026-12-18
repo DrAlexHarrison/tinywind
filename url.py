@@ -134,12 +134,14 @@ def _absolute(value):
     if "?" in rest: rest, query = rest.split("?", 1)
     path = rest
 
-    path = _pct(path)
-    if path is None: return False
-    query = _pct(query) if query else ""
-    if query is None: return False
-    frag = _pct(frag) if frag else ""
-    if frag is None: return False
+    if scheme in _SPECIAL and path:
+        segs = path.split('/')
+        for i, s in enumerate(segs):
+            if s and re.fullmatch(r'(?:\.|%2e)+', s, re.I):
+                n = len(re.findall(r'\.|%2e', s, re.I))
+                if n == 1: segs[i] = '.'
+                elif n == 2: segs[i] = '..'
+        path = '/'.join(segs)
 
     if scheme in _SPECIAL:
         path = _normalize_path(path, scheme, host)
