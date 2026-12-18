@@ -220,8 +220,8 @@ def parse_hsl(tokens):
     if tokens and tokens[0] == ')':
         tokens.pop(0)
     h = vals[0][0] % 360
-    s = clamp1(vals[1][0] / 100 if vals[1][1] else vals[1][0])
-    l = clamp1(vals[2][0] / 100 if vals[2][1] else vals[2][0])
+    s = clamp1(vals[1][0])
+    l = clamp1(vals[2][0])
     r, g, b = hsl_to_rgb(h, s, l)
     a = 1.0
     if tokens and tokens[0] == '/':
