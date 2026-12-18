@@ -22,6 +22,14 @@ Use Docker, a local Google Chrome installation and Python 3.11 or newer. Install
 
 - `python3 compare_chrome.py --baseline` reads the original four modules from Git history. Use a checkout containing fc119d7.
 - `python3 compare_chrome.py` reads the current files. Add `--json` for each differing input, Chrome output and engine output.
-- `python3 bench.py` measures the separate pinned WPT subset. On this branch it was 4,901 of 6,693, up from 3,740. HTML passed 283 of 1,206, CSS color 4,301 of 4,500 and URLs 317 of 987. All 36 separate rectangle checks passed. These are experimental branch results, excluded from the main run.
+- `python3 bench.py` measures the separate pinned WPT subset. The Chrome repairs raised the score from 3,740 of 6,693 at fc119d7 to 4,901 at bfdd1b3. HTML passed 283 of 1,206, CSS color 4,301 of 4,500 and URLs 317 of 987. All 36 separate rectangle checks passed. These are experimental branch results, excluded from the main run.
 
 Chrome 159.0.8154.58 supplied the reference results. Exact CSS serialization can change across browsers and versions. The alpha conversion follows [CSS Color 4 section 16.1.1](https://drafts.csswg.org/css-color-4/#serializing-alpha-values).
+
+## Testing with provider defaults
+
+The first comparison started at bfdd1b3. Three independent workers repaired the same path function. DeepSeek V4.1 Flash 1214, Qwen4 35B and GLM 5.3 Flash passed 23 focused cases and 611 additional checks each. The latter include 584 path combinations checked against Node and 27 checks for preserving previous behavior. The cases overlap in what they test. Each patch gained 12 of the 987 URL checks without losing a pass. This branch uses the first complete passing function, from DeepSeek.
+
+On this task, an earlier client limit of 6,200 output tokens had stopped both DeepSeek and GLM before they returned code. I repeated the original prompt without a client output limit or a short reply timeout. Times to the three passing replies, including local checks before sending, were about 49 seconds, 196 seconds and 265 seconds respectively. A follow-up with GLM 5.3 Flash through a second provider also passed, in 84 seconds. Two other candidates, Gemma 4 31B and Nemotron 3 Ultra, each passed 20 of 23 focused tests. Both added WPT passes but mishandled empty segments. These are individual observations. The free services can vary in speed and availability.
+
+URL checks rose from 317 to 329. The other components are unchanged, bringing the total to 4,913 of 6,693. Run `python3 test_regressions.py` for examples. The scores in scores.csv continue to describe the separate unattended run.

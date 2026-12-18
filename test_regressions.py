@@ -25,6 +25,24 @@ class ParserChecks(unittest.TestCase):
             ([base + 'foo%2z', None], base + 'foo%2z'),
         ])
 
+    def test_url_path_segments(self):
+        origin = 'https://example.org'
+        self.check_cases('url', [
+            ([origin + path, None], origin + expected)
+            for path, expected in [
+                ('/a//b/', '/a//b/'),
+                ('/a//../b', '/a/b'),
+                ('/a//.', '/a//'),
+                ('/a//b/..', '/a//'),
+                ('/a/../../b', '/b'),
+                ('///', '///'),
+                ('/x/%2e/y/', '/x/y/'),
+                ('/x/y/%2E%2e', '/x/'),
+                ('/x/.../y', '/x/.../y'),
+                ('/a//?q=1#p', '/a//?q=1#p'),
+            ]
+        ])
+
     def test_color_aliases_and_whiteness(self):
         self.check_cases('color', [
             ('powderblue', 'rgb(176, 224, 230)'),

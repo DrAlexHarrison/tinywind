@@ -57,19 +57,38 @@ def _parse_authority(s, scheme, base):
     return uinfo, host, port
 
 def _normalize_path(path, scheme, host):
-    if not path: return "/"
+    if not path:
+        return "/"
+
     segs = path.split("/")
+    if scheme not in _SPECIAL or host is None:
+        out = []
+        for seg in segs:
+            if seg == "" or seg == ".":
+                continue
+            if seg == "..":
+                if out and out[-1] != "..":
+                    out.pop()
+                elif scheme not in _SPECIAL:
+                    out.append("..")
+            else:
+                out.append(seg)
+        return "/".join(out)
+
+    if segs[0] == "":
+        del segs[0]
     out = []
     for seg in segs:
-        if seg == "" or seg == ".": continue
+        if seg == ".":
+            continue
         if seg == "..":
-            if out and out[-1] != "..": out.pop()
-            elif scheme not in _SPECIAL: out.append("..")
-        else: out.append(seg)
-    if scheme in _SPECIAL and host is not None:
-        if not out: return "/"
-        return "/" + "/".join(out)
-    return "/".join(out)
+            if out:
+                out.pop()
+        else:
+            out.append(seg)
+    if segs[-1] in (".", ".."):
+        out.append("")
+    return "/" + "/".join(out)
 
 def _parse_file_input(inp, base):
     inp = inp.replace("\\", "/")
