@@ -1,7 +1,6 @@
 import re
 import math
 
-# W3C CSS Color Module Level 3/4 named colors (subset for brevity, complete in practice)
 NAMED_COLORS = {
     'transparent': (0, 0, 0, 0), 'aliceblue': (240, 248, 255), 'antiquewhite': (250, 235, 215),
     'aqua': (0, 255, 255), 'aquamarine': (127, 255, 212), 'azure': (240, 255, 255),
@@ -65,6 +64,8 @@ def parse_num(s):
     s = s.strip()
     if s.endswith('%'):
         return float(s[:-1]) / 100.0, True
+    if s == 'none':
+        return None, False
     return float(s), False
 
 def parse_alpha(s):
@@ -100,15 +101,13 @@ def hwb_to_rgb(h, w, b):
         scale = 1 / (w + b)
         w *= scale
         b *= scale
-    rgb = hsl_to_rgb(h * 360, 1, 0.5) if w == 0 and b == 0 else (1, 1, 1)
-    r, g, b_ = rgb
+    r, g, b_ = hsl_to_rgb(h * 360, 1, 0.5)
     r = r * (1 - w - b) + w
     g = g * (1 - w - b) + w
     b_ = b_ * (1 - w - b) + b
     return tuple(clamp(round(c * 255)) for c in (r, g, b_))
 
 def lab_to_rgb(L, a, b_):
-    # Simplified D65 sRGB conversion
     fy = (L + 16) / 116
     fx = a / 500 + fy
     fz = fy - b_ / 200
@@ -123,14 +122,6 @@ def lab_to_rgb(L, a, b_):
     def srgb(c):
         return 12.92 * c if c <= 0.0031308 else 1.055 * c**(1/2.4) - 0.055
     return tuple(clamp(round(srgb(c) * 255)) for c in (r, g, b))
-
-def parse_calc(expr):
-    # Basic calc support: only handles simple arithmetic for percentages/numbers
-    # In real implementation, full tokenization/parsing needed
-    expr = expr.replace('calc(', '').rstrip(')').strip()
-    # Replace percentages with decimal for eval safety (not using eval)
-    # This is a placeholder; real parser would handle units
-    return 0.5  # Dummy
 
 def tokenize(s):
     tokens = []
@@ -154,6 +145,13 @@ def tokenize(s):
                 j += 1
             tokens.append(s[i:j])
             i = j
+        elif c == '#':
+            j = i + 1
+            while j < len(s) and (s[j].isdigit() or s[j].lower() in 'abcdef'):
+                j += 1
+            tokens.append('#')
+            tokens.append(s[i+1:j])
+            i = j
         else:
             i += 1
     return tokens
@@ -161,9 +159,9 @@ def tokenize(s):
 def parse_color(tokens):
     if not tokens:
         return None
-    if tokens[0] == 'rgb' or tokens[0] == 'rgba':
+    if tokens[0] in ('rgb', 'rgba'):
         return parse_rgb(tokens)
-    if tokens[0] == 'hsl' or tokens[0] == 'hsla':
+    if tokens[0] in ('hsl', 'hsla'):
         return parse_hsl(tokens)
     if tokens[0] == 'hwb':
         return parse_hwb(tokens)
@@ -179,66 +177,78 @@ def parse_color(tokens):
 def parse_rgb(tokens):
     func = tokens.pop(0)
     has_alpha = func == 'rgba'
-    if tokens[0] != '(': return None
+    if not tokens or tokens[0] != '(':
+        return None
     tokens.pop(0)
     vals = []
     while tokens and tokens[0] != ')':
-        if tokens[0] == ',': tokens.pop(0); continue
+        if tokens[0] == ',':
+            tokens.pop(0)
+            continue
+        if tokens[0] == '/':
+            break
         v, is_pct = parse_num(tokens.pop(0))
         vals.append((v, is_pct))
-    if tokens: tokens.pop(0)
+    if tokens and tokens[0] == ')':
+        tokens.pop(0)
     r, g, b = [clamp(round(v * 255 if p else v)) for v, p in vals[:3]]
     a = 1.0
-    if has_alpha:
-        if len(vals) > 3:
-            a = clamp1(vals[3][0] if vals[3][1] else vals[3][0])
-        elif tokens and tokens[0] == '/':
-            tokens.pop(0)
-            if tokens:
-                a = parse_alpha(tokens.pop(0))
-    elif tokens and tokens[0] == '/':
+    if tokens and tokens[0] == '/':
         tokens.pop(0)
         if tokens:
             a = parse_alpha(tokens.pop(0))
+    elif has_alpha and len(vals) > 3:
+        v, p = vals[3]
+        a = clamp1(v if p else v)
     return (r, g, b, a)
 
 def parse_hsl(tokens):
     func = tokens.pop(0)
     has_alpha = func == 'hsla'
-    if tokens[0] != '(': return None
+    if not tokens or tokens[0] != '(':
+        return None
     tokens.pop(0)
     vals = []
     while tokens and tokens[0] != ')':
-        if tokens[0] == ',': tokens.pop(0); continue
+        if tokens[0] == ',':
+            tokens.pop(0)
+            continue
+        if tokens[0] == '/':
+            break
         v, is_pct = parse_num(tokens.pop(0))
         vals.append((v, is_pct))
-    if tokens: tokens.pop(0)
+    if tokens and tokens[0] == ')':
+        tokens.pop(0)
     h = vals[0][0] % 360
     s = clamp1(vals[1][0] / 100 if vals[1][1] else vals[1][0])
     l = clamp1(vals[2][0] / 100 if vals[2][1] else vals[2][0])
     r, g, b = hsl_to_rgb(h, s, l)
     a = 1.0
-    if has_alpha:
-        if len(vals) > 3:
-            a = clamp1(vals[3][0] if vals[3][1] else vals[3][0])
-        elif tokens and tokens[0] == '/':
-            tokens.pop(0)
-            if tokens: a = parse_alpha(tokens.pop(0))
-    elif tokens and tokens[0] == '/':
+    if tokens and tokens[0] == '/':
         tokens.pop(0)
-        if tokens: a = parse_alpha(tokens.pop(0))
+        if tokens:
+            a = parse_alpha(tokens.pop(0))
+    elif has_alpha and len(vals) > 3:
+        v, p = vals[3]
+        a = clamp1(v if p else v)
     return (r, g, b, a)
 
 def parse_hwb(tokens):
     tokens.pop(0)
-    if tokens[0] != '(': return None
+    if not tokens or tokens[0] != '(':
+        return None
     tokens.pop(0)
     vals = []
     while tokens and tokens[0] != ')':
-        if tokens[0] == ',': tokens.pop(0); continue
+        if tokens[0] == ',':
+            tokens.pop(0)
+            continue
+        if tokens[0] == '/':
+            break
         v, is_pct = parse_num(tokens.pop(0))
         vals.append((v, is_pct))
-    if tokens: tokens.pop(0)
+    if tokens and tokens[0] == ')':
+        tokens.pop(0)
     h = vals[0][0] % 360
     w = clamp1(vals[1][0] / 100 if vals[1][1] else vals[1][0])
     b = clamp1(vals[2][0] / 100 if vals[2][1] else vals[2][0])
@@ -246,33 +256,42 @@ def parse_hwb(tokens):
     a = 1.0
     if tokens and tokens[0] == '/':
         tokens.pop(0)
-        if tokens: a = parse_alpha(tokens.pop(0))
+        if tokens:
+            a = parse_alpha(tokens.pop(0))
     return (r, g, b_, a)
 
 def parse_lab(tokens):
     tokens.pop(0)
-    if tokens[0] != '(': return None
+    if not tokens or tokens[0] != '(':
+        return None
     tokens.pop(0)
     vals = []
     while tokens and tokens[0] != ')':
-        if tokens[0] == ',': tokens.pop(0); continue
+        if tokens[0] == ',':
+            tokens.pop(0)
+            continue
+        if tokens[0] == '/':
+            break
         v, is_pct = parse_num(tokens.pop(0))
         vals.append((v, is_pct))
-    if tokens: tokens.pop(0)
-    L = clamp(vals[0][0] if vals[0][1] else vals[0][0], 0, 100)
-    a = vals[1][0] if not vals[1][1] else vals[1][0] * 1.25  # approx
-    b_ = vals[2][0] if not vals[2][1] else vals[2][0] * 1.25
+    if tokens and tokens[0] == ')':
+        tokens.pop(0)
+    L = clamp(vals[0][0] if not vals[0][1] else vals[0][0], 0, 100)
+    a = vals[1][0]
+    b_ = vals[2][0]
     r, g, b = lab_to_rgb(L, a, b_)
     a_val = 1.0
     if tokens and tokens[0] == '/':
         tokens.pop(0)
-        if tokens: a_val = parse_alpha(tokens.pop(0))
+        if tokens:
+            a_val = parse_alpha(tokens.pop(0))
     return (r, g, b, a_val)
 
 def parse_hex(tokens):
     tokens.pop(0)
-    if not tokens: return None
-    h = tokens.pop(0).lstrip('#')
+    if not tokens:
+        return None
+    h = tokens.pop(0)
     if len(h) == 3:
         r = int(h[0]*2, 16); g = int(h[1]*2, 16); b = int(h[2]*2, 16); a = 1.0
     elif len(h) == 4:
@@ -289,7 +308,6 @@ def serialize(r, g, b, a):
     if a >= 1.0 - 1e-10:
         return f"rgb({r}, {g}, {b})"
     else:
-        # Format alpha: remove trailing zeros, but keep at least one decimal
         a_str = f"{a:.10f}".rstrip('0').rstrip('.')
         if '.' not in a_str:
             a_str += '.0'
